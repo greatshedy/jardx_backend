@@ -865,6 +865,39 @@ async def update_user(user_id: str, data: dict):
         logger.error(f"Error updating user {user_id}: {e}")
         return JSONResponse({"message": str(e), "status": 500})
 
+@router.post("/users/{user_id}/reset-password")
+async def reset_user_password(user_id: str, admin: dict = Depends(verify_admin_token)):
+    try:
+        user = user_collection.find_one({"_id": user_id})
+        if not user:
+            return JSONResponse({"message": "User not found", "status": 404})
+        if user.get("role") == "staff":
+            return JSONResponse({"message": "Use the staff portal to reset staff passwords", "status": 400})
+
+        temporary_password = secrets.token_urlsafe(12)
+        now = datetime.datetime.utcnow().isoformat()
+        user_collection.update_one(
+            {"_id": user_id},
+            {"$set": {
+                "password": hashedpassword(temporary_password),
+                "otp": "",
+                "otp_expiry": None,
+                "otp_resend_count": 0,
+                "otp_block_until": None,
+                "password_updated_at": now,
+                "password_reset_by": str(admin.get("_id", "")),
+            }},
+        )
+        logger.info(f"Admin reset password for user {user_id}")
+        return JSONResponse({
+            "message": "Password reset successfully",
+            "status": 200,
+            "temporary_password": temporary_password,
+        })
+    except Exception as e:
+        logger.error(f"Error resetting user password {user_id}: {e}")
+        return JSONResponse({"message": str(e), "status": 500})
+
 @router.patch("/toggle-user-block/{user_id}")
 async def toggle_user_block(user_id: str, data: dict):
     try:

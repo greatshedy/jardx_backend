@@ -5,6 +5,7 @@ and updates only the password (plus OTP lock fields) in the `users` collection.
 
 Usage (from Backend/):
     python scratch/set_temp_password.py --dry-run
+    python scratch/set_temp_password.py --email user@example.com
     python scratch/set_temp_password.py
 """
 
@@ -31,17 +32,19 @@ users = db.get_collection("users")
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--email", default=EMAIL, help="Account email to update")
     parser.add_argument("--password", default=None, help="Override the generated temp password")
     args = parser.parse_args()
 
+    email = str(args.email or EMAIL).strip().lower()
     matches = list(
         users.find(
-            {"email": EMAIL},
+            {"email": email},
             projection={"email": 1, "user_name": 1, "status": 1, "password": 1},
         )
     )
 
-    print(f"Matches for {EMAIL}: {len(matches)}")
+    print(f"Matches for {email}: {len(matches)}")
     for m in matches:
         has_pw = bool((m.get("password") or "").strip())
         print(
